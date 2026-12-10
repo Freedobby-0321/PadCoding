@@ -79,6 +79,21 @@ Node.js 20 이상이 있으면 콘솔 창으로도 실행할 수 있습니다. �
 
 트레이 앱과 같은 포트를 쓰므로 둘을 동시에 켤 수는 없습니다. 콘솔 실행에는 절전 방지가 없으니, 쓰는 동안 Windows 전원 설정에서 절전을 꺼 두세요.
 
+### 밖에서 Claude가 고친 결과 확인하기
+PadCoding은 터미널(7681 포트)만 중계합니다. 결과물은 종류에 따라 이렇게 확인하세요. 웹·서버는 PC와 태블릿에 [Tailscale](https://tailscale.com)을 설치해 같은 계정으로 로그인해 두면 가장 간단하고 안전합니다(공개 주소가 생기지 않습니다).
+
+| 확인할 것 | 방법 |
+|---|---|
+| **코드 변경** | 세션에서 `git status`, `git diff`, 테스트 실행. 별도 설정이 필요 없습니다. |
+| **웹 화면** | 개발 서버를 `0.0.0.0`으로 열고(`npm run dev -- --host`, Next는 `next dev -H 0.0.0.0`), `server\allow-dev-port.bat 3000`(관리자 권한)으로 포트를 연 뒤, 태블릿 **브라우저**에서 `http://<PC의 Tailscale 주소>:3000`을 엽니다. |
+| **서버(API)** | 같은 방법으로 포트를 열고 태블릿에서 열거나, 세션에서 `curl http://localhost:8080/...`로 바로 확인합니다. 로그는 세션에서 봅니다. 외부 서비스가 PC로 호출(웹훅)해야 하면 `cloudflared tunnel --url http://localhost:8080`으로 임시 주소를 만드세요. 이 주소는 인터넷에 공개되니 확인이 끝나면 `Ctrl+C`로 끄세요. |
+| **Android 앱** | PC에서 `gradlew assembleDebug`를 실행하고 `app\build\outputs\apk\debug` 폴더에서 `python -m http.server 8000`을 켠 뒤(방화벽도 `allow-dev-port.bat 8000`), 태블릿 브라우저에서 `http://<PC의 Tailscale 주소>:8000/app-debug.apk`를 받아 설치합니다. GitHub에 푸시하면 Actions가 만든 APK(`PadCoding-apk`)를 받아도 됩니다. 에뮬레이터 화면은 PC에만 보이니 `adb exec-out screencap -p > shot.png`로 스크린샷을 만들어 Claude에게 확인시키세요. |
+| **데스크톱 프로그램·에뮬레이터 조작** | 원격 데스크톱(Chrome Remote Desktop, Tailscale 위의 RDP 등)이 필요합니다. |
+
+- 다 쓴 뒤에는 `allow-dev-port.bat <포트> remove`로 포트를 닫으세요.
+- debug APK와 release APK는 서명 키가 달라 서로 위에 설치되지 않습니다. 이미 release 앱이 있으면 지우고 다시 설치해야 하고, 저장된 서버 목록도 사라집니다.
+- 브라우저로 PadCoding에 접속하면 로그인 쿠키가 같은 주소의 다른 포트(`:3000`)에도 전달됩니다. 개발 서버 확인은 앱으로 PadCoding에 접속한 상태에서 하세요.
+
 ---
 
 ## 2. 태블릿 모드 (Termux)
