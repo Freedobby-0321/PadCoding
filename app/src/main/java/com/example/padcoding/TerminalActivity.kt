@@ -74,8 +74,11 @@ class TerminalActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             textZoom = 100
-            setSupportZoom(false)
-            builtInZoomControls = false
+            // Pinch-zoom is allowed so the list and folder screens can be enlarged; the page itself turns it off
+            // on the terminal (touch-action), where the A−/A+ buttons change the text size.
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
             loadWithOverviewMode = false
             // Lets the server tell this app apart from browsers in the device list.
             userAgentString = "$userAgentString PadCodingApp"

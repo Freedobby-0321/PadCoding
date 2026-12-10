@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #16161a;
   --panel: #1f1f24;
   --panel-2: #2a2a31;
@@ -6,19 +7,48 @@
   --text: #ecebe8;
   --muted: #9a9aa3;
   --accent: #d97757;
+  --on-accent: #16161a;      /* text on an accent fill: 5.8:1 (white would be 3.1:1) */
+  --accent-text: #d97757;    /* accent used as text colour */
   --ok: #5fbf7f;
   --warn: #e0b44c;
+  --warn-text: #e0b44c;
   --bad: #e06464;
+  --bad-text: #e06464;
+  --banner-bg: #4a3b16;
+  --banner-text: #ffe3a3;
+  --banner-line: #6b5520;
   --vh: 100dvh;
+}
+/* The terminal itself stays dark in both schemes (its colours are set in app.js). */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f2;
+    --panel: #ffffff;
+    --panel-2: #ebe9e4;
+    --line: #d6d3cb;
+    --text: #1d1d20;
+    --muted: #5d5d66;
+    --accent-text: #a8431d;
+    --ok: #2f9a56;
+    --warn: #b98400;
+    --warn-text: #7a5600;
+    --bad: #c93c3c;
+    --bad-text: #b3261e;
+    --banner-bg: #fff1cf;
+    --banner-text: #5c4400;
+    --banner-line: #e6c875;
+  }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
-body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans KR", sans-serif; overflow: hidden; }
+body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans KR", sans-serif; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; }
 [hidden] { display: none !important; }
 
 .view { position: fixed; inset: 0; height: var(--vh); display: flex; flex-direction: column; }
-.scroll { flex: 1; overflow-y: auto; padding: 8px 20px 24px; }
+/* On a wide screen the content sits in a 960px column; the header, list and footer share the same side gutter. */
+.scroll { flex: 1; overflow-y: auto; padding: 8px max(20px, calc((100% - 960px) / 2)) 24px; }
 h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 16px 0 10px; }
 h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 18px 0 8px; }
 .muted { color: var(--muted); font-weight: 400; }
@@ -26,12 +56,15 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 18px 0 8px;
 button {
   font: inherit; color: var(--text); background: var(--panel-2);
   border: 1px solid var(--line); border-radius: 10px;
-  min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation;
+  min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation; white-space: nowrap;
 }
+button.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+button.primary:focus-visible { outline-color: var(--text); }
 button:active { filter: brightness(1.25); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.ghost { background: transparent; }
-button.accent { color: var(--accent); }
+button.accent { color: var(--accent-text); }
 
 .bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -39,6 +72,7 @@ button.accent { color: var(--accent); }
   border-bottom: 1px solid var(--line); background: var(--panel);
 }
 .bar.compact { padding-top: 6px; padding-bottom: 6px; }
+#home > .bar, #picker > .bar { padding-inline: max(16px, calc((100% - 960px) / 2)); }
 .bar.compact button { min-height: 38px; padding: 0 12px; }
 .brand { font-weight: 700; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group { display: flex; gap: 6px; }
@@ -54,15 +88,28 @@ button.accent { color: var(--accent); }
 }
 .card:active { background: var(--panel-2); }
 .card .info { flex: 1; min-width: 0; }
-.card .title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card .title { font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sub.path-line { display: flex; gap: 6px; }
+.path-line .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.path-line .path > span { direction: ltr; unicode-bidi: isolate; }
+.path-line .when { flex: none; }
+.card .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card[role=button] { -webkit-user-select: none; user-select: none; }
 .card .sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .kill { min-height: 40px; padding: 0 12px; color: var(--muted); }
-.tag { white-space: nowrap; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); font-weight: 500; }
-.empty { color: var(--muted); padding: 24px 0; }
+.card .kill.danger { color: var(--bad-text); }
+.tag { flex: none; white-space: nowrap; font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); color: var(--muted); font-weight: 500; }
+.empty { color: var(--muted); padding: 20px 0; }
+.empty p { margin: 0 0 14px; }
+#no-dirs { padding: 12px 0; }
 .hint { color: var(--muted); font-size: 13px; margin: -4px 0 10px; }
-.tag.warn { color: var(--warn); }
+.tag.warn { color: var(--warn-text); }
 .card.current { border-color: var(--accent); }
 
+.ico { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chips button { display: inline-flex; align-items: center; gap: 6px; }
+.h-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.h-row h3 { margin: 18px 0 8px; }
 .path-row { display: flex; gap: 8px; margin-top: 8px; }
 .path-row input {
   flex: 1; min-width: 0; font: 15px ui-monospace, Consolas, monospace; color: var(--text);
@@ -72,12 +119,13 @@ button.accent { color: var(--accent); }
 .chips button { min-height: 38px; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dirs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .dirs .card { padding: 12px 14px; }
-.dirs .card .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.dirs .card .title { font-weight: 500; }
+.dirs .card .ico { color: var(--muted); }
 .dirs .card.up .title { color: var(--muted); }
 
 .launch {
   border-top: 1px solid var(--line); background: var(--panel);
-  padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 12px max(16px, calc((100% - 960px) / 2)); padding-bottom: max(12px, env(safe-area-inset-bottom));
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
 }
 .launch-path { font: 13px ui-monospace, Consolas, monospace; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 200px; }
@@ -89,13 +137,14 @@ button.accent { color: var(--accent); }
 
 #term-banner {
   display: flex; gap: 12px; align-items: center; justify-content: space-between;
-  padding: 8px 12px; background: #4a3b16; color: #ffe3a3; border-bottom: 1px solid #6b5520; font-size: 14px;
+  padding: 8px 12px; background: var(--banner-bg); color: var(--banner-text); border-bottom: 1px solid var(--banner-line); font-size: 14px;
 }
 #term-banner[hidden] { display: none; }
 #term-banner button { min-height: 34px; padding: 0 12px; font-size: 14px; }
 
 #term-wrap { flex: 1; min-height: 0; background: #0f0f12; padding: 6px 4px 0 8px; }
 #term { width: 100%; height: 100%; }
+#term-view { touch-action: pan-x pan-y; } /* pinch-zoom works on the other screens; here the A−/A+ buttons resize the text */
 
 .keys {
   display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px;
@@ -103,8 +152,13 @@ button.accent { color: var(--accent); }
   background: var(--panel); border-top: 1px solid var(--line); scrollbar-width: none;
 }
 .keys::-webkit-scrollbar { display: none; }
-.keys button { flex: 1 0 auto; min-width: 52px; min-height: 42px; padding: 0 10px; font-size: 15px; }
-.keys button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* app.js sets these while keys are hidden on that side, so a cut-off row reads as "scroll for more" */
+.keys.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.keys.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+.keys.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.keys button { flex: 1 0 auto; min-width: 48px; min-height: 42px; padding: 0 8px; font-size: 15px; }
+.keys button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.keys .ico { width: 22px; height: 22px; }
 
 #compose { background: var(--panel); border-top: 1px solid var(--line); padding: 8px; display: flex; gap: 8px; align-items: flex-end; }
 #compose textarea {
@@ -116,12 +170,15 @@ button.accent { color: var(--accent); }
 #toast {
   position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
   background: #000c; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 10;
-  max-width: 90vw;
+  max-width: 90vw; overflow-wrap: anywhere;
 }
 .keys button { font-variant-emoji: text; }
 
 #devices { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
 #devices .title { flex-wrap: wrap; }
+#devices .sub { white-space: normal; overflow: visible; line-height: 1.4; }
+#devices .sub div + div { margin-top: 1px; }
+.nb { white-space: nowrap; }
 
 /* in-page confirmation (confirm() does not work in the Android WebView) */
 .ask-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 50; padding: 16px; }
@@ -148,7 +205,7 @@ button.accent { color: var(--accent); }
   .bar.compact button { padding: 0 10px; }
   #term-back { min-width: 0; }
 
-  .path-row input { font-size: 14px; }
+  .path-row input { font-size: 16px; } /* 16px: iOS zooms into smaller fields on focus */
   .chips { gap: 6px; }
 
   /* Folder picker footer: the main action on its own full-width row, the other two share the next one. */
@@ -159,11 +216,10 @@ button.accent { color: var(--accent); }
 
   #term-wrap { padding: 4px 2px 0 4px; }
 
-  /* 13 keys do not fit in one row, so the row scrolls; the compose button is moved to the front
-     so the key a phone user needs most (Korean input) is not hidden off-screen. */
+  /* 13 keys do not fit in one row, so the row scrolls: the keys used most (compose, Esc, Enter, ^C, arrows)
+     come first and a fade on the edge shows there is more. */
   .keys { gap: 4px; padding: 5px 6px; padding-bottom: max(5px, env(safe-area-inset-bottom)); }
   .keys button { min-width: 44px; min-height: 40px; padding: 0 8px; font-size: 14px; }
-  .keys button[data-key="compose"] { order: -1; }
 
   #compose { padding: 6px; }
   #compose textarea { height: 60px; min-height: 0; padding: 8px 10px; font-size: 16px; }

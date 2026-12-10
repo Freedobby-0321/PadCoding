@@ -2,8 +2,10 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#16161a">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#16161a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
   <title>PadCoding</title>
   <link rel="stylesheet" href="/vendor/xterm.css">
   <link rel="stylesheet" href="/style.css">
@@ -14,14 +16,16 @@
     <header class="bar">
       <div class="brand"><span class="dot"></span>PadCoding <span id="host" class="muted"></span></div>
       <div class="group">
-        <button id="btn-logout" class="ghost">로그아웃</button>
         <button id="btn-new" class="primary">+ 새 세션</button>
       </div>
     </header>
     <main class="scroll">
       <h2>실행 중인 세션</h2>
       <div id="sessions" class="list"></div>
-      <p id="no-sessions" class="empty" hidden>실행 중인 세션이 없습니다. <b>+ 새 세션</b>으로 Claude Code를 시작하세요.</p>
+      <div id="no-sessions" class="empty" hidden>
+        <p>실행 중인 세션이 없습니다. 폴더를 골라 Claude Code를 시작하세요.</p>
+        <button id="btn-new-empty" class="primary">+ 새 세션</button>
+      </div>
       <h2>접속한 기기</h2>
       <p class="hint">이 서버에 로그인한 기기입니다. 모르는 기기가 있으면 해제하고, PC의 PadCoding에서 토큰을 재발급하세요.</p>
       <div id="devices" class="list"></div>
@@ -45,8 +49,12 @@
         <h3>최근 폴더</h3>
         <div id="recent" class="chips"></div>
       </div>
-      <h3>하위 폴더</h3>
+      <div class="h-row">
+        <h3>하위 폴더</h3>
+        <button id="toggle-hidden" class="ghost small" aria-pressed="false"></button>
+      </div>
       <div id="dirs" class="list dirs"></div>
+      <p id="no-dirs" class="empty" hidden></p>
     </main>
     <footer class="launch">
       <div class="launch-path" id="launch-path"></div>
@@ -62,7 +70,7 @@
   <section id="term-view" class="view" hidden>
     <header class="bar compact">
       <button id="term-back" class="ghost">← 세션</button>
-      <div class="brand"><span id="term-status" class="dot"></span><span id="term-title"></span></div>
+      <div class="brand"><span id="term-status" class="dot" role="img" aria-label="연결 중"></span><span id="term-title"></span></div>
       <div class="group">
         <button id="font-down" class="ghost" aria-label="글자 작게">A−</button>
         <button id="font-up" class="ghost" aria-label="글자 크게">A+</button>
@@ -70,7 +78,7 @@
     </header>
     <div id="term-banner" role="status" hidden>
       <span id="term-banner-text">서버와 연결이 끊겼습니다. 다시 연결하는 중…</span>
-      <button id="term-retry" class="ghost">지금 다시 연결</button>
+      <button id="term-retry" class="ghost">다시 연결</button>
     </div>
     <div id="term-wrap"><div id="term"></div></div>
     <div id="compose" hidden>
@@ -80,20 +88,20 @@
         <button id="compose-send" class="primary">보내기</button>
       </div>
     </div>
-    <nav id="keys" class="keys">
-      <button data-key="esc">Esc</button>
-      <button data-key="tab">Tab</button>
-      <button data-key="stab">⇧Tab</button>
-      <button data-key="ctrl" id="ctrl-key">Ctrl</button>
-      <button data-key="ctrlc">^C</button>
-      <button data-key="up">↑&#xFE0E;</button>
-      <button data-key="down">↓&#xFE0E;</button>
-      <button data-key="left">←&#xFE0E;</button>
-      <button data-key="right">→&#xFE0E;</button>
-      <button data-key="slash">/</button>
-      <button data-key="enter">⏎&#xFE0E;</button>
+    <nav id="keys" class="keys" aria-label="특수키">
       <button data-key="compose" class="accent">입력창</button>
-      <button data-key="kbd">⌨&#xFE0E;</button>
+      <button data-key="esc">Esc</button>
+      <button data-key="enter" aria-label="Enter">⏎&#xFE0E;</button>
+      <button data-key="ctrlc" aria-label="Ctrl+C, 작업 중단">^C</button>
+      <button data-key="up" aria-label="위쪽 화살표">↑&#xFE0E;</button>
+      <button data-key="down" aria-label="아래쪽 화살표">↓&#xFE0E;</button>
+      <button data-key="left" aria-label="왼쪽 화살표">←&#xFE0E;</button>
+      <button data-key="right" aria-label="오른쪽 화살표">→&#xFE0E;</button>
+      <button data-key="tab">Tab</button>
+      <button data-key="stab" aria-label="Shift+Tab, 모드 전환">⇧Tab</button>
+      <button data-key="ctrl" id="ctrl-key" aria-pressed="false" aria-label="Ctrl, 다음 키와 함께 누르기">Ctrl</button>
+      <button data-key="slash" aria-label="슬래시">/</button>
+      <button data-key="kbd" aria-label="화상 키보드 열기·닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></svg></button>
     </nav>
   </section>
 

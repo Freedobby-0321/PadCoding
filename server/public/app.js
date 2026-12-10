@@ -60,6 +60,43 @@ function el(tag, props = {}, ...children) {
   return e;
 }
 
+// Line icons (same stroke as the keyboard key in index.html); static strings, never user text.
+const ICONS = {
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+  home: '<path d="M4 11.5 12 5l8 6.5"/><path d="M6 10.5V19h12v-8.5"/>',
+  up: '<path d="M12 19V6"/><path d="m6 11 6-6 6 6"/>',
+};
+function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('class', 'ico');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICONS[name];
+  return s;
+}
+
+/** "~/work/app" for a path in the home folder; long paths keep only their last two folders ("…/work/app"). */
+function shortPath(p, home = '') {
+  let s = String(p);
+  if (home && (s === home || s.startsWith(home + '/') || s.startsWith(home + '\\'))) s = '~' + s.slice(home.length);
+  const sep = s.includes('\\') ? '\\' : '/';
+  const parts = s.split(/[\\/]+/).filter(Boolean);
+  return parts.length <= 3 ? s : `…${sep}${parts.slice(-2).join(sep)}`;
+}
+
+/** A tappable card that also works from the keyboard (Enter / Space) and for screen readers. */
+function activatable(node, handler) {
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.onclick = handler;
+  node.addEventListener('keydown', (e) => {
+    if (e.target !== node || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    handler();
+  });
+  return node;
+}
+
 // Server clock minus this device's clock, so "3 minutes ago" isn't skewed between devices.
 let clockSkew = 0;
 
@@ -121,26 +158,31 @@ async function refreshSessions() {
     box.replaceChildren();
     $('#no-sessions').hidden = list.length > 0;
     for (const s of list) {
-      const kill = el('button', { className: 'ghost kill', textContent: '종료' });
+      // A session that already ended has nothing to stop: it is only taken off the list, without a warning.
+      const kill = el('button', { className: 'ghost kill', textContent: s.exited ? '지우기' : '종료' });
+      kill.setAttribute('aria-label', `${s.name} ${s.exited ? '목록에서 지우기' : '세션 종료'}`);
       kill.onclick = async (ev) => {
         ev.stopPropagation();
-        if (!(await askConfirm(`'${s.name}' 세션을 종료할까요? 실행 중인 작업이 중단됩니다.`, '종료'))) return;
-        try { await api(`/api/sessions/${s.id}`, { method: 'DELETE' }); } catch (e) { toast(`종료하지 못했습니다: ${e.message}`); }
+        if (!s.exited && !(await askConfirm(`'${s.name}' 세션을 종료할까요? 실행 중인 작업이 중단됩니다.`, '종료'))) return;
+        try { await api(`/api/sessions/${s.id}`, { method: 'DELETE' }); } catch (e) { toast(`${s.exited ? '지우지' : '종료하지'} 못했습니다: ${e.message}`); }
         refreshSessions();
       };
       const dot = el('span', { className: `dot ${s.exited ? 'bad' : 'ok'}` });
       const card = el(
         'div',
-        { className: 'card' },
+        { className: 'card', title: s.cwd },
         el(
           'div',
           { className: 'info' },
-          el('div', { className: 'title' }, dot, s.name, el('span', { className: 'tag', textContent: KIND_LABEL[s.kind] || s.kind })),
-          el('div', { className: 'sub', textContent: `${s.cwd} · ${s.exited ? '종료됨' : ago(s.lastActivity)}` })
+          el('div', { className: 'title' }, dot, el('span', { className: 'name', textContent: s.name }), el('span', { className: 'tag', textContent: KIND_LABEL[s.kind] || s.kind })),
+          // The folder name at the end is what tells sessions apart, so a long path is cut at its start, not its end.
+          el('div', { className: 'sub path-line' },
+            el('span', { className: 'path' }, el('span', { textContent: shortPath(s.cwd, serverInfo?.home) })),
+            el('span', { className: 'when', textContent: `· ${s.exited ? '종료됨' : ago(s.lastActivity)}` }))
         ),
         kill
       );
-      card.onclick = () => (location.hash = `#s=${s.id}`);
+      activatable(card, () => (location.hash = `#s=${s.id}`));
       box.append(card);
     }
   } catch (e) {
@@ -148,7 +190,7 @@ async function refreshSessions() {
   }
 }
 setInterval(() => { if (!views.home.hidden) refreshSessions(); }, 15000);
-$('#btn-new').onclick = () => (location.hash = '#new');
+$('#btn-new').onclick = $('#btn-new-empty').onclick = () => (location.hash = '#new');
 
 // ---------- devices ----------
 async function refreshDevices() {
@@ -161,7 +203,8 @@ async function refreshDevices() {
     const tags = [];
     if (d.current) tags.push(el('span', { className: 'tag', textContent: '지금 이 기기' }));
     if (d.mfa) tags.push(el('span', { className: 'tag warn', textContent: '인터넷' }));
-    const kill = el('button', { className: 'ghost kill', textContent: d.current ? '로그아웃' : '해제' });
+    const kill = el('button', { className: `ghost kill${d.current ? ' danger' : ''}`, textContent: d.current ? '로그아웃' : '해제' });
+    kill.setAttribute('aria-label', d.current ? '이 기기에서 로그아웃' : `${d.name} 접속 해제`);
     kill.onclick = async () => {
       if (!(await askConfirm(d.current ? '이 기기에서 로그아웃할까요?' : `'${d.name}' 기기의 접속을 해제할까요?`, d.current ? '로그아웃' : '해제'))) return;
       try { await api(`/api/devices/${d.id}`, { method: 'DELETE' }); } catch (e) { return toast(`해제하지 못했습니다: ${e.message}`); }
@@ -171,18 +214,16 @@ async function refreshDevices() {
       'div',
       { className: `card${d.current ? ' current' : ''}` },
       el('div', { className: 'info' },
-        el('div', { className: 'title' }, d.name, ...tags),
-        el('div', { className: 'sub', textContent: `${d.lastIp || ''} · 마지막 접속 ${ago(d.lastSeen)} · 로그인 ${new Date(d.createdAt).toLocaleDateString()}` })),
+        el('div', { className: 'title' }, el('span', { className: 'name', textContent: d.name }), ...tags),
+        // Two short lines: several devices can share a name, so the address and times tell them apart.
+        el('div', { className: 'sub' },
+          el('div', { textContent: d.lastIp || '주소 알 수 없음' }),
+          el('div', {}, el('span', { className: 'nb', textContent: `마지막 접속 ${ago(d.lastSeen)}` }), ' · ',
+            el('span', { className: 'nb', textContent: `로그인 ${new Date(d.createdAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}` })))),
       kill
     ));
   }
 }
-
-$('#btn-logout').onclick = async () => {
-  if (!(await askConfirm('이 기기에서 로그아웃할까요? 다시 접속하려면 토큰이 필요합니다.', '로그아웃'))) return;
-  try { await api('/api/logout', { method: 'POST' }); } catch (e) { return toast(`로그아웃하지 못했습니다: ${e.message}`); }
-  location.reload();
-};
 
 // ---------- live events: notifications and session changes ----------
 function startEvents() {
@@ -239,7 +280,7 @@ async function loadDir(p) {
 
   const chips = $('#chips');
   chips.replaceChildren();
-  const home = el('button', { className: 'ghost', textContent: '🏠 홈' });
+  const home = el('button', { className: 'ghost' }, icon('home'), '홈');
   home.onclick = () => loadDir(data.home);
   chips.append(home);
   for (const r of data.roots) {
@@ -253,25 +294,44 @@ async function loadDir(p) {
   const recBox = $('#recent');
   recBox.replaceChildren();
   for (const d of rec) {
-    const b = el('button', { className: 'ghost', textContent: d, title: d });
+    const b = el('button', { className: 'ghost', textContent: shortPath(d, data.home), title: d });
     b.onclick = () => loadDir(d);
     recBox.append(b);
   }
 
-  const box = $('#dirs');
-  box.replaceChildren();
-  if (data.parent) {
-    const up = el('div', { className: 'card up' }, el('div', { className: 'title', textContent: '⬆ 상위 폴더' }));
-    up.onclick = () => loadDir(data.parent);
-    box.append(up);
-  }
-  for (const name of data.dirs) {
-    const c = el('div', { className: 'card' }, el('div', { className: 'title', textContent: `📁 ${name}` }));
-    c.onclick = () => loadDir(data.path.replace(/[\\/]$/, '') + data.sep + name);
-    box.append(c);
-  }
+  renderDirs(data);
   $('#picker .scroll').scrollTop = 0;
 }
+
+let lastDirs = null;
+const showHidden = () => store.get('showHidden') === '1';
+
+// Folders starting with a dot (.cache, .config ...) are never a project: they stay folded away unless asked for.
+function renderDirs(data = lastDirs) {
+  lastDirs = data;
+  const box = $('#dirs');
+  box.replaceChildren();
+  const hidden = data.dirs.filter((n) => n.startsWith('.'));
+  const shown = showHidden() ? data.dirs : data.dirs.filter((n) => !n.startsWith('.'));
+  if (data.parent) {
+    const up = el('div', { className: 'card up' }, el('div', { className: 'title' }, icon('up'), el('span', { className: 'name', textContent: '상위 폴더' })));
+    activatable(up, () => loadDir(data.parent));
+    box.append(up);
+  }
+  for (const name of shown) {
+    const c = el('div', { className: 'card' }, el('div', { className: 'title' }, icon('folder'), el('span', { className: 'name', textContent: name })));
+    activatable(c, () => loadDir(data.path.replace(/[\\/]$/, '') + data.sep + name));
+    box.append(c);
+  }
+  const t = $('#toggle-hidden');
+  t.hidden = hidden.length === 0;
+  t.textContent = showHidden() ? '숨김 폴더 감추기' : `숨김 폴더 보기 (${hidden.length})`;
+  t.setAttribute('aria-pressed', String(showHidden()));
+  const none = $('#no-dirs');
+  none.hidden = shown.length > 0;
+  none.textContent = data.dirs.length ? '보이는 하위 폴더가 없습니다. 이 폴더에서 바로 시작하거나 위의 버튼으로 숨김 폴더를 볼 수 있어요.' : '하위 폴더가 없습니다. 이 폴더에서 바로 시작할 수 있어요.';
+}
+$('#toggle-hidden').onclick = () => { store.set('showHidden', showHidden() ? '0' : '1'); renderDirs(); };
 
 $('#path-form').onsubmit = (e) => {
   e.preventDefault();
@@ -389,7 +449,12 @@ function fixGlyphs(s) {
   return NEEDS_GLYPH_FIX ? s.replace(GLYPH_RE, (c) => GLYPH_MAP[c]) : s;
 }
 
-function setStatus(cls) { $('#term-status').className = `dot ${cls}`; }
+const STATUS_LABEL = { ok: '연결됨', warn: '연결 중', bad: '연결 끊김' };
+function setStatus(cls) {
+  const n = $('#term-status');
+  n.className = `dot ${cls}`;
+  n.setAttribute('aria-label', STATUS_LABEL[cls] || '연결 중');
+}
 
 /** A dropped connection is said in words, not only by the colour of a dot. */
 function showDisconnected(on) {
@@ -525,6 +590,7 @@ let ctrlArmed = false;
 function setCtrl(on) {
   ctrlArmed = on;
   $('#ctrl-key').classList.toggle('on', on);
+  $('#ctrl-key').setAttribute('aria-pressed', String(on));
 }
 
 term.onData((data) => {
@@ -572,12 +638,26 @@ for (const b of document.querySelectorAll('#keys button')) {
   });
 }
 
+// A fade on the edge of the key row where more keys are hidden.
+{
+  const row = $('#keys');
+  const sync = () => {
+    row.classList.toggle('more-left', row.scrollLeft > 4);
+    row.classList.toggle('more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  };
+  row.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  new ResizeObserver(sync).observe(row);
+  sync();
+}
+
 // Compose box: comfortable Korean (IME) and multi-line input.
 function toggleCompose(force) {
   const box = $('#compose');
   const open = force ?? box.hidden;
   box.hidden = !open;
   $('[data-key="compose"]').classList.toggle('on', open);
+  $('[data-key="compose"]').setAttribute('aria-pressed', String(open));
   if (open) $('#compose-text').focus(); else term.focus();
 }
 
