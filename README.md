@@ -88,6 +88,7 @@ PadCoding은 터미널(7681 포트)만 중계합니다. 결과물은 종류에 �
 | **웹 화면** | 개발 서버를 `0.0.0.0`으로 열고(`npm run dev -- --host`, Next는 `next dev -H 0.0.0.0`), `server\allow-dev-port.bat 3000`(관리자 권한)으로 포트를 연 뒤, 태블릿 **브라우저**에서 `http://<PC의 Tailscale 주소>:3000`을 엽니다. |
 | **서버(API)** | 같은 방법으로 포트를 열고 태블릿에서 열거나, 세션에서 `curl http://localhost:8080/...`로 바로 확인합니다. 로그는 세션에서 봅니다. 외부 서비스가 PC로 호출(웹훅)해야 하면 `cloudflared tunnel --url http://localhost:8080`으로 임시 주소를 만드세요. 이 주소는 인터넷에 공개되니 확인이 끝나면 `Ctrl+C`로 끄세요. |
 | **Android 앱** | PC에서 `gradlew assembleDebug`를 실행하고 `app\build\outputs\apk\debug` 폴더에서 `python -m http.server 8000`을 켠 뒤(방화벽도 `allow-dev-port.bat 8000`), 태블릿 브라우저에서 `http://<PC의 Tailscale 주소>:8000/app-debug.apk`를 받아 설치합니다. GitHub에 푸시하면 Actions가 만든 APK(`PadCoding-apk`)를 받아도 됩니다. 에뮬레이터 화면은 PC에만 보이니 `adb exec-out screencap -p > shot.png`로 스크린샷을 만들어 Claude에게 확인시키세요. |
+| **에뮬레이터 화면 구경 (Claude가 테스트하는 모습)** | PC에서 별도 세션에 `node tools\emulator-view.mjs`를 실행하고(`allow-dev-port.bat 8100`으로 포트 열기), 출력된 `http://<Tailscale 주소>:8100/?k=…` 주소를 태블릿 브라우저에서 엽니다. `adb`로 초당 2~3장 화면을 가져와 보여 주는 **보기 전용** 화면이라, 에뮬레이터를 켜 두고 Claude에게 "앱 실행해서 테스트해 줘"라고 하면 그 과정을 지켜볼 수 있습니다. 주소의 `k=` 키를 모르면 열리지 않고, 보는 사람이 없으면 15초 뒤 화면 가져오기를 멈춥니다. 기기가 여러 대면 `--serial emulator-5554`, adb가 PATH에 없으면 `ADB` 환경 변수로 경로를 지정하세요. |
 | **데스크톱 프로그램·에뮬레이터 조작** | 원격 데스크톱(Chrome Remote Desktop, Tailscale 위의 RDP 등)이 필요합니다. |
 
 - 다 쓴 뒤에는 `allow-dev-port.bat <포트> remove`로 포트를 닫으세요.
