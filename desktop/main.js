@@ -319,7 +319,7 @@ async function quit() {
     if (response !== 0) return;
   }
   quitting = true;
-  pad.stop();
+  pad.stop({ forget: true }); // chosen here, so these sessions are not brought back at the next start
   tray?.destroy();
   app.exit(0);
 }

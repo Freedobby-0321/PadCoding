@@ -280,7 +280,7 @@ export function createPadServer({
     broadcastEvent('notify', { session: s.id, name: s.name, message });
   }
 
-  function createSession({ cwd, kind = 'claude', cols = 100, rows = 30 }) {
+  function createSession({ cwd, kind = 'claude', cols = 100, rows = 30 }, restored = null) {
     if (!['claude', 'claude-continue', 'shell'].includes(kind)) throw new Error('알 수 없는 실행 종류');
     if ([...sessions.values()].filter((x) => !x.exited).length >= MAX_SESSIONS) throw new Error(`세션은 동시에 ${MAX_SESSIONS}개까지 만들 수 있습니다`);
     cwd = path.resolve(cwd || os.homedir());
@@ -298,7 +298,7 @@ export function createPadServer({
       env,
     });
     const s = {
-      id: crypto.randomBytes(6).toString('hex'),
+      id: restored?.id ?? crypto.randomBytes(6).toString('hex'),
       name: path.basename(cwd) || cwd,
       cwd,
       kind,
@@ -306,7 +306,7 @@ export function createPadServer({
       chunks: [],
       size: 0,
       clients: new Set(),
-      createdAt: Date.now(),
+      createdAt: restored?.createdAt ?? Date.now(),
       lastActivity: Date.now(),
       busySince: null,
       exited: false,
@@ -352,6 +352,8 @@ export function createPadServer({
       const msg = JSON.stringify({ t: 'x', code: exitCode });
       for (const ws of s.clients) if (ws.readyState === 1) ws.send(msg);
       broadcastEvent('sessions', {});
+      // Not right away: when the machine shuts down its shells die first, and that must not look like the user ending them.
+      scheduleSave();
     });
 
     // Ended sessions are only kept for looking back: the oldest ones go first once there are too many.
@@ -363,7 +365,69 @@ export function createPadServer({
     if (ended.length > MAX_ENDED - 1) broadcastEvent('sessions', {});
     sessions.set(s.id, s);
     broadcastEvent('sessions', {});
+    saveSessions();
     return s;
+  }
+
+  // ---------- sessions survive a restart ----------
+  // The open sessions are written to sessions.json. After a reboot, a crash or a restart of the server they are
+  // started again in the same folders with the same ids, so a tablet that was looking at one simply reconnects.
+  // Claude Code sessions come back with `claude --continue`, so the conversation goes on.
+  // What the user ended (closed the session, or "종료" in the tray) is not brought back.
+  const sessionsFile = path.join(configDir, 'sessions.json');
+  let stopping = false;
+  let restoring = false; // one list is written when all are back, not after each one
+  let saveTimer = null;
+
+  function saveSessions() {
+    if (stopping || restoring) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const list = [...sessions.values()]
+      .filter((x) => !x.exited)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((x) => ({ id: x.id, cwd: x.cwd, kind: x.kind === 'claude' ? 'claude-continue' : x.kind, createdAt: x.createdAt }));
+    const tmp = `${sessionsFile}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(list, null, 2), { mode: 0o600 });
+      fs.renameSync(tmp, sessionsFile);
+    } catch (e) {
+      try { fs.unlinkSync(tmp); } catch {}
+      events.emit('log', `세션 목록을 저장하지 못했습니다(재시작 후 복원이 안 될 수 있습니다): ${e.message}`);
+    }
+  }
+
+  function scheduleSave() {
+    if (stopping || saveTimer) return;
+    saveTimer = setTimeout(saveSessions, 3000);
+    saveTimer.unref?.();
+  }
+
+  function restoreSessions() {
+    let list;
+    try {
+      list = JSON.parse(fs.readFileSync(sessionsFile, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('unexpected content');
+    } catch (e) {
+      if (e.code !== 'ENOENT') { // damaged, not just missing: keep a copy and say so
+        try { fs.copyFileSync(sessionsFile, `${sessionsFile}.bad`); } catch {}
+        events.emit('log', 'sessions.json 파일이 손상되어 이전 세션을 복원하지 못했습니다. 원본은 sessions.json.bad로 남겨 두었습니다.');
+      }
+      return 0;
+    }
+    let n = 0;
+    restoring = true;
+    for (const it of list.slice(0, MAX_SESSIONS)) {
+      try {
+        if (!it || typeof it.id !== 'string' || !/^[0-9a-f]{12}$/.test(it.id) || sessions.has(it.id)) continue;
+        if (typeof it.cwd !== 'string' || !['claude-continue', 'shell'].includes(it.kind)) continue;
+        createSession({ cwd: it.cwd, kind: it.kind }, { id: it.id, createdAt: Number.isFinite(it.createdAt) ? it.createdAt : Date.now() });
+        n++;
+      } catch { /* the folder is gone, or the shell would not start: that session is not brought back */ }
+    }
+    restoring = false;
+    saveSessions();
+    return n;
   }
 
   // Ended sessions are listed for a while, then dropped.
@@ -402,6 +466,7 @@ export function createPadServer({
     for (const ws of s.clients) try { ws.close(4000, 'session closed'); } catch {}
     sessions.delete(s.id);
     broadcastEvent('sessions', {});
+    saveSessions();
   }
 
   // ---------- folders ----------
@@ -748,12 +813,18 @@ export function createPadServer({
       httpServer.once('error', reject);
       httpServer.listen(port, host, () => {
         tunnel.cleanLeftover(); // we hold the port now: a cloudflared left by a crashed run of ours is stale
+        const back = restoreSessions();
+        if (back) events.emit('log', `이전 세션 ${back}개를 다시 시작했습니다.`);
         resolve();
       });
     });
   }
 
-  function stop() {
+  /** `forget`: the user ended everything on purpose, so nothing is brought back next time. Otherwise the open sessions are resumed on the next start. */
+  function stop({ forget = false } = {}) {
+    stopping = true;
+    clearTimeout(saveTimer);
+    if (forget) try { fs.unlinkSync(sessionsFile); } catch {}
     tunnel.stop();
     dropConnections(() => true);
     for (const t of timers) clearInterval(t);
