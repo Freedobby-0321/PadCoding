@@ -1,4 +1,4 @@
-; The Electron version (1.0) was made by another installer, so it is not replaced by itself. Both would listen on the
+﻿; The Electron version (1.0) was made by another installer, so it is not replaced by itself. Both would listen on the
 ; same port and own the same Start-menu shortcut: take the old one out first. Its settings in %USERPROFILE%\.padcoding stay.
 !define OLD_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\a8ae72ee-21a4-513b-ac5e-31fd03559e51"
 
