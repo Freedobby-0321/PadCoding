@@ -1,0 +1,8 @@
+{
+  "name": "padcoding-conformance",
+  "private": true,
+  "type": "module",
+  "description": "Black-box tests of the PadCoding server's HTTP / WebSocket / file behaviour. See README.md.",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "ws": "^8.18.0" }
+}
