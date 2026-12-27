@@ -8,12 +8,14 @@
 | **태블릿 모드** | 태블릿 안 (Termux + Ubuntu) | 앱이 `127.0.0.1`로 접속 |
 
 ```
-[태블릿 앱] ──WebView(xterm.js)──WebSocket──▶ [PadCoding 서버 (Node)] ──PTY──▶ claude
+[태블릿 앱] ──WebView(xterm.js)──WebSocket──▶ [PadCoding 서버 (Rust)] ──PTY──▶ claude
 ```
 
-- `desktop/`: Windows 트레이 앱(Electron). 서버를 백그라운드에서 돌리고 접속 QR, 2단계 인증, 기기 관리를 보여줍니다.
-- `server/`: 터미널 서버와 웹 화면. 트레이 앱, 명령줄 실행, Termux가 같은 코드를 씁니다.
-  - `lib/core.js` 서버 본체, `lib/auth.js` 토큰·기기 세션·2단계 인증, `lib/tunnel.js` Cloudflare 터널
+- `crates/padcoding-core/`: 서버 본체(Rust). 터미널 세션, 로그인, 터널. 트레이 앱, 명령줄 실행, Termux가 같은 코드를 씁니다.
+- `crates/padcoding-server/`: 명령줄 서버. 화면 파일까지 들어 있는 실행 파일 하나입니다.
+- `desktop/`: Windows 트레이 앱(Tauri, `src-tauri/`). 서버를 백그라운드에서 돌리고 접속 QR, 2단계 인증, 기기 관리를 보여줍니다.
+- `server/`: 웹 화면(`public/`)과 실행·설치 스크립트. `server.js`, `lib/`와 `desktop/main.js`는 이전 Node.js·Electron 버전으로, Rust 버전이 자리 잡을 때까지 남겨 둡니다.
+- `tests/`: 서버 적합성 시험(`conformance/`)과 트레이 앱 업그레이드 시험(`desktop/`)
 - `app/`: Android 앱. 서버 목록, QR 스캔, 전체 화면 터미널(WebView), 작업 알림.
 
 ## 기능
@@ -34,15 +36,11 @@
 
 ### 설치
 1. Claude Code를 설치하고 PC에서 `claude`를 한 번 실행해 로그인해 둡니다.
-2. 설치 파일을 만들어 실행합니다. Node.js가 필요한 건 이 빌드 단계뿐이고, 설치된 앱에는 Node가 포함되어 있습니다.
-   ```
-   cd desktop
-   npm install
-   npm run dist          → desktop\dist\PadCoding-Setup-1.0.0.exe
-   ```
-   `npm run dist`는 먼저 `server` 폴더의 의존성을 `npm ci --omit=dev`로 설치하고 확인한 다음 빌드합니다. 개발 실행(`npm start`)도 `server` 의존성을 먼저 설치합니다.
+2. [Releases](https://github.com/WindowHyun/PadCoding/releases/latest)에서 `PadCoding-Setup-<버전>.exe`를 받아 실행합니다. Node.js는 필요 없습니다.
    서명되지 않은 설치 파일이라 Windows SmartScreen 경고가 뜰 수 있습니다. **추가 정보 → 실행**을 누르세요.
-3. `server\allow-firewall.bat`을 **우클릭 → 관리자 권한으로 실행**합니다. 7681 포트를 개인 네트워크(집·회사)의 같은 서브넷과 Tailscale에서만 엽니다. Windows 네트워크 프로필이 "개인"이어야 합니다. 트레이 앱을 처음 켤 때 Windows 방화벽 대화상자가 뜨면 **공용 네트워크는 체크하지 마세요**.
+   이전(1.0, Electron) 버전이 있으면 설치 프로그램이 제거하고 이어서 설치합니다. 토큰, 로그인한 기기, 설정은 그대로 남습니다.
+   화면은 Windows의 WebView2로 그립니다. Windows 11에는 들어 있고, 없으면 설치 프로그램이 내려받습니다.
+3. [`server\allow-firewall.bat`](server/allow-firewall.bat)을 **우클릭 → 관리자 권한으로 실행**합니다. 7681 포트를 개인 네트워크(집·회사)의 같은 서브넷과 Tailscale에서만 엽니다. Windows 네트워크 프로필이 "개인"이어야 합니다. 트레이 앱을 처음 켤 때 Windows 방화벽 대화상자가 뜨면 **공용 네트워크는 체크하지 마세요**.
 
 ### 사용
 - 시작 메뉴에서 **PadCoding**을 실행하면 작업 표시줄 트레이에 아이콘이 생깁니다. 창을 닫아도 서버는 트레이에서 계속 돕니다. 완전히 끄려면 트레이 아이콘 → **종료**를 누르세요.
@@ -72,9 +70,11 @@
 공개 주소 없이 내 기기끼리만 연결하려면 PC와 태블릿에 [Tailscale](https://tailscale.com)을 설치하고 같은 계정으로 로그인하세요. 트레이 앱의 **태블릿 연결** 탭에 Tailscale QR이 따로 나옵니다.
 
 ### 트레이 앱 없이 실행 (명령줄)
-Node.js 20 이상이 있으면 콘솔 창으로도 실행할 수 있습니다. 접속 주소와 QR이 콘솔에 출력됩니다.
-- `server\start-pc.bat`: 집 네트워크만
-- `server\start-pc-internet.bat`: 인터넷 접속(터널)까지
+Releases의 `padcoding-server-windows-x64.zip`을 풀면 콘솔 창으로도 실행할 수 있습니다. 접속 주소와 QR이 콘솔에 출력됩니다.
+- `start-pc.bat`: 집 네트워크만
+- `start-pc-internet.bat`: 인터넷 접속(터널)까지
+
+Linux용은 `padcoding-server-linux-x64`, `padcoding-server-linux-arm64`입니다(실행 권한을 주고 바로 실행).
 
 트레이 앱과 같은 포트를 쓰므로 둘을 동시에 켤 수는 없습니다. 콘솔 실행에는 절전 방지가 없으니, 쓰는 동안 Windows 전원 설정에서 절전을 꺼 두세요.
 
@@ -87,7 +87,7 @@ Claude Code는 Android용 빌드가 없습니다. 그래서 Termux 안에 Ubuntu
 1. **F-Droid**나 GitHub에서 [Termux](https://github.com/termux/termux-app/releases)를 설치합니다(태블릿은 보통 `arm64-v8a` 파일). Play 스토어 버전은 오래되어 쓰면 안 됩니다.
    - Play 프로텍트 경고가 뜨면 **세부정보 더보기 → 무시하고 설치**를 누릅니다.
    - 설치 후 Termux를 한 번 열어 첫 준비가 끝나고 `$` 프롬프트가 나올 때까지 기다립니다.
-2. Termux에서 이 저장소를 받아 설치 스크립트를 실행합니다. 10~20분 걸립니다.
+2. Termux에서 이 저장소를 받아 설치 스크립트를 실행합니다. 서버는 Releases에서 받은 실행 파일을 체크섬을 확인하고 설치합니다.
    ```sh
    pkg install -y git
    git clone https://github.com/WindowHyun/PadCoding.git
@@ -99,6 +99,8 @@ Claude Code는 Android용 빌드가 없습니다. 그래서 Termux 안에 Ubuntu
    ```
 4. PadCoding 앱에서 **+ 이 태블릿 (Termux)**를 누르고 토큰을 붙여 넣은 뒤 엽니다.
 5. 처음 Claude Code를 시작하면 로그인 안내가 나옵니다. 링크를 누르면 브라우저가 열리고, 받은 코드는 **입력창**에 붙여 넣어 보내면 됩니다.
+
+`PADCODING_BUILD=1 bash PadCoding/server/setup-termux.sh`로 실행하면 내려받는 대신 저장소의 코드로 직접 빌드합니다(Rust를 설치하고 오래 걸립니다).
 
 **업데이트**: Termux에서 서버를 Ctrl+C로 끄고 아래를 실행합니다. 이미 설치된 부분은 건너뛰고 토큰도 그대로 유지됩니다.
 ```sh
@@ -152,7 +154,7 @@ bash server/setup-termux.sh && ~/padcoding-start.sh
   - 브라우저로 접속하면 세션 쿠키가 같은 주소의 다른 포트(예: 개발 서버 `:3000`)에도 전달됩니다(쿠키는 포트를 구분하지 않습니다). 태블릿에서는 앱을 쓰세요.
   - 비정상 종료로 남은 `cloudflared.exe`는 다음에 PadCoding을 켤 때 정리됩니다. 정리되지 않고 계속 남아 있으면 작업 관리자에서 종료하세요.
   - cloudflared는 자동 업데이트를 끄고 실행합니다. 가끔 `winget upgrade Cloudflare.cloudflared`로 직접 올리세요. 설치 파일은 코드 서명이 없습니다.
-- 서버 데이터는 `C:\Users\<사용자>\.padcoding\`에 있습니다: `token`(토큰), `devices.json`(기기 세션, 해시만 저장), `totp.json`(2단계 인증 비밀키), `desktop.json`(트레이 앱 설정), `audit.log`(접속 기록).
+- 서버 데이터는 `C:\Users\<사용자>\.padcoding\`에 있습니다: `token`(토큰), `devices.json`(기기 세션, 해시만 저장), `totp.json`(2단계 인증 비밀키), `error.log`(트레이 앱 오류), `desktop.json`(트레이 앱 설정), `audit.log`(접속 기록).
 
 ## 서버 옵션 (명령줄 실행)
 
@@ -168,6 +170,20 @@ bash server/setup-termux.sh && ~/padcoding-start.sh
 | `PADCODING_TUNNEL_TOKEN` | 없음 | 고정 주소 터널 토큰 (설정하면 터널이 자동으로 켜짐) |
 | `PADCODING_PUBLIC_URL` | 없음 | 고정 주소 (콘솔에 접속 주소로 표시) |
 | `PADCODING_CLOUDFLARED` | 자동 탐색 | cloudflared 실행 파일 경로 |
+
+---
+
+## 서버와 트레이 앱 빌드
+
+`.github/workflows/rust.yml`이 푸시할 때마다 시험하고 빌드합니다. `v1.1.0` 같은 태그를 푸시하면 설치 파일, 서버 실행 파일, `SHA256SUMS`가 GitHub Release에 붙습니다. 태그는 루트 `Cargo.toml`의 `version`과 맞춰 주세요.
+
+직접 하려면 [Rust](https://rustup.rs)가 필요합니다.
+```
+cargo test
+cargo run -p padcoding-server                     서버 실행
+cd desktop && npx @tauri-apps/cli@2 build         트레이 앱 설치 파일 (Windows) → target\release\bundle\nsis
+```
+적합성 시험은 [`tests/conformance`](tests/conformance/README.md)를 보세요.
 
 ---
 
