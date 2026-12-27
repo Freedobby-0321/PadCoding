@@ -100,7 +100,7 @@ Claude Code는 Android용 빌드가 없습니다. 그래서 Termux 안에 Ubuntu
 4. PadCoding 앱에서 **+ 이 태블릿 (Termux)**를 누르고 토큰을 붙여 넣은 뒤 엽니다.
 5. 처음 Claude Code를 시작하면 로그인 안내가 나옵니다. 링크를 누르면 브라우저가 열리고, 받은 코드는 **입력창**에 붙여 넣어 보내면 됩니다.
 
-`PADCODING_BUILD=1 bash PadCoding/server/setup-termux.sh`로 실행하면 내려받는 대신 저장소의 코드로 직접 빌드합니다(Rust를 설치하고 오래 걸립니다).
+`PADCODING_BUILD=1 bash PadCoding/server/setup-termux.sh`로 실행하면 내려받는 대신 저장소의 코드로 직접 빌드합니다(Rust를 설치하고 오래 걸립니다). 시험판은 `PADCODING_VERSION=v1.1.0-rc.1`처럼 버전을 적어 받습니다.
 
 **업데이트**: Termux에서 서버를 Ctrl+C로 끄고 아래를 실행합니다. 이미 설치된 부분은 건너뛰고 토큰도 그대로 유지됩니다.
 ```sh
@@ -175,7 +175,7 @@ bash server/setup-termux.sh && ~/padcoding-start.sh
 
 ## 서버와 트레이 앱 빌드
 
-`.github/workflows/rust.yml`이 푸시할 때마다 시험하고 빌드합니다. `v1.1.0` 같은 태그를 푸시하면 설치 파일, 서버 실행 파일, `SHA256SUMS`가 GitHub Release에 붙습니다. 태그는 루트 `Cargo.toml`의 `version`과 맞춰 주세요.
+`.github/workflows/rust.yml`이 푸시할 때마다 시험하고 빌드합니다. `v1.1.0` 같은 태그를 푸시하면 설치 파일, 서버 실행 파일, `SHA256SUMS`가 GitHub Release에 붙습니다. 태그는 루트 `Cargo.toml`의 `version`과 맞춰 주세요. `v1.1.0-rc.1`처럼 `-`가 들어간 태그는 시험판(pre-release)으로 올라갑니다.
 
 직접 하려면 [Rust](https://rustup.rs)가 필요합니다.
 ```

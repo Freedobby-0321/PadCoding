@@ -166,3 +166,5 @@ jobs:
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes \
             || gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          # v1.1.0-rc.1 is for trying out: "latest" (what setup-termux.sh downloads) stays on the last real version.
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then gh release edit "$GITHUB_REF_NAME" --prerelease; fi

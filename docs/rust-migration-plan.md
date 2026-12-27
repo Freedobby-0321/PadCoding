@@ -9,10 +9,10 @@
 | 단계 | 상태 | 확인한 방법 |
 |---|---|---|
 | 0. 적합성 시험 | 완료 | `tests/conformance`. Node 서버와 Rust 서버가 같은 시험을 통과 |
-| 1. 실기 확인 | Windows 완료, **Termux 남음** | CI의 Windows에서 PowerShell과 Claude Code 첫 화면 확인. proot는 실제 태블릿이 필요 |
+| 1. 실기 확인 | Windows 완료, **실제 태블릿 남음** | CI의 Windows에서 PowerShell과 Claude Code 첫 화면 확인. Linux의 proot 안에서 적합성 시험 전부 통과 |
 | 2. `padcoding-core` | 완료 | 적합성 시험, 단위 시험 |
 | 3. CLI와 Termux | 완료, **태블릿 설치 시험 남음** | Linux x64·arm64, Windows x64 빌드와 시험 |
-| 4. Tauri 트레이 앱 | 구현함, 업그레이드 시험 확인 중 | `tests/desktop`: Electron 설치본에서 업그레이드 |
+| 4. Tauri 트레이 앱 | 완료 | `tests/desktop`: CI의 Windows에서 Electron 1.0 설치본 위에 설치. 로그인, 터널 토큰, 자동 시작이 넘어오고 창과 터미널이 동작 |
 | 5. 전환 | 남음 | 써 본 뒤 Node/Electron 코드 제거 |
 
 아래는 처음 설계입니다. 구현하면서 달라진 점은 이렇습니다.
@@ -23,6 +23,8 @@
 - 자동 시작, 암호화, 메시지 상자는 Tauri 플러그인 대신 Windows API를 직접 씁니다(이전 등록을 넘겨받기 위해).
 - 창을 닫으면 숨기지 않고 없앱니다. 트레이에만 있을 때 WebView2 프로세스가 남지 않습니다.
 - 웹 화면은 5단계 전까지 `server/public`에 두고 두 서버가 함께 씁니다.
+
+크기는 설치 파일이 약 136 MB에서 6 MB로 줄었습니다(CI에서 만든 파일 기준).
 
 ## 1. 결론
 
