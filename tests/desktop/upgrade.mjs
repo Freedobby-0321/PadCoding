@@ -7,6 +7,17 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
 
+/** What the PC looks like when something fails: a picture, the processes, and the app's own error log. */
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  const ps = (cmd) => console.log(spawnSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8', timeout: 30000 }).stdout);
+  ps("Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle -AutoSize");
+  ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'PadCoding|webview2' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }");
+  ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save('${path.resolve('failure.png').replaceAll('\\', '/')}')`);
+  try { console.log(fs.readFileSync(path.join(CONF, 'error.log'), 'utf8')); } catch {}
+  process.exit(1);
+});
+
 const [oldSetup, newSetup] = process.argv.slice(2);
 const LOCAL = process.env.LOCALAPPDATA;
 const OLD = path.join(LOCAL, 'Programs', 'PadCoding', 'PadCoding.exe');
