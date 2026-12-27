@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The window only calls this app's own commands and listens for their 'changed' event.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen"]
+}

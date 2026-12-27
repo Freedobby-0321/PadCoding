@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "desktop/src-tauri"]
+# The tray app needs Windows (or a Linux desktop's libraries): build it with -p padcoding-desktop.
+default-members = ["crates/*"]
 
 [workspace.package]
 version = "1.1.0"

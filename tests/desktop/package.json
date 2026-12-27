@@ -1,0 +1,7 @@
+{
+  "name": "padcoding-desktop-test",
+  "private": true,
+  "type": "module",
+  "description": "Upgrades an installed Electron PadCoding to the Tauri one on a real Windows and uses it. Run by CI only: it changes the user's installed programs.",
+  "devDependencies": { "playwright-core": "^1.56.0", "ws": "^8.18.0" }
+}

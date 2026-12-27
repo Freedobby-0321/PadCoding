@@ -1,4 +1,4 @@
-name: Rust server
+name: Rust server and tray app
 
 # Tests the Rust server on Linux (x64, arm64) and Windows, and builds the files people download.
 # On version tags (v1.1.0 …) they are attached to the GitHub Release.
@@ -89,15 +89,61 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: padcoding-server-windows-x64, path: dist/*, if-no-files-found: error }
 
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy; rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-desktop-${{ hashFiles('Cargo.lock') }}
+      - name: The Electron version, to upgrade from
+        run: |
+          cd desktop
+          npm ci
+          npm run dist
+          npx electron ../tests/desktop/old-state.mjs | Out-Default
+      - name: Build the installer
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@2 build
+      - run: cargo clippy --locked --release -p padcoding-desktop --all-targets -- -D warnings
+      - name: Unit tests, with a token encrypted by a real Electron
+        run: |
+          $env:TEST_ELECTRON_TOKEN = Get-Content desktop/electron-token.txt
+          cargo test --locked --release -p padcoding-desktop
+      - name: Upgrade and use it
+        working-directory: tests/desktop
+        run: |
+          npm ci
+          $old = Resolve-Path ../../desktop/dist/PadCoding-Setup-*.exe
+          $new = Resolve-Path ../../target/release/bundle/nsis/*-setup.exe
+          node upgrade.mjs $old $new
+      - name: Pack
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p dist shots
+          cp tests/desktop/*.png ~/.padcoding/error.log shots/ || true
+          cp target/release/bundle/nsis/*-setup.exe dist/ && cd dist && for f in PadCoding_*_x64-setup.exe; do v=${f#PadCoding_}; mv "$f" "PadCoding-Setup-${v%_x64-setup.exe}.exe"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window-screenshots, path: shots/*, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: padcoding-desktop-windows-x64, path: dist/*, if-no-files-found: error }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows]
+    needs: [linux, windows, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { path: dist, pattern: "padcoding-*", merge-multiple: true }
       - name: Attach to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

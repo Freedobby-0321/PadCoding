@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PadCoding",
+  "identifier": "com.padcoding.desktop",
+  "build": { "frontendDist": "web" },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": { "capabilities": ["main"] }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "publisher": "PadCoding",
+    "homepage": "https://github.com/WindowHyun/PadCoding",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Korean"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsh"
+      }
+    }
+  }
+}
