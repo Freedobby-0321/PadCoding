@@ -9,7 +9,10 @@ fn main() {
         let from = Path::new("../ui").join(f);
         println!("cargo:rerun-if-changed={}", from.display());
         let text = fs::read_to_string(&from).expect("the page is there");
-        fs::write(web.join(f), text.replace("../assets/", "")).expect("web/ can be written");
+        // The page's own rules, plus the address Tauri's calls go to.
+        let text = text.replace("../assets/", "").replace("default-src 'self';", "default-src 'self'; connect-src ipc: http://ipc.localhost;");
+        assert!(f != "index.html" || text.contains("connect-src ipc:"), "the page's Content-Security-Policy changed");
+        fs::write(web.join(f), text).expect("web/ can be written");
     }
     println!("cargo:rerun-if-changed=../assets/icon.png");
     fs::copy("../assets/icon.png", web.join("icon.png")).expect("the icon is there");
