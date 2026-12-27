@@ -36,7 +36,7 @@ async function until(fn, what, ms = 30000) {
   }
 }
 const step = (s) => console.log(`== ${s}`);
-const run = (exe, args = [], env = {}) => spawn(exe, args, { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
+const run = (exe, args = []) => spawn(exe, args, { detached: true, stdio: 'ignore' }).unref();
 const get = (url, headers = {}) => fetch(BASE + url, { headers, redirect: 'manual' });
 const startup = (name) => spawnSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', name], { encoding: 'utf8' }).stdout.trim();
 const processes = (name) => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).split('\n').filter((l) => l.startsWith(`"${name}"`)).length;
@@ -62,8 +62,10 @@ assert.equal(settings().publicUrl, 'https://pad.example.com');
 await until(async () => { try { await get('/'); return false; } catch { return true; } }, 'the old server to end');
 
 step('first start of the new version');
-const debug = { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' };
-run(NEW, ['--hidden'], debug);
+// How this script looks into the window. CI runs as administrator, where WebView2 listens to this policy only, not to
+// its environment variable.
+execFileSync('reg', ['add', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments', '/v', 'PadCoding.exe', '/d', '--remote-debugging-port=9333', '/f']);
+run(NEW, ['--hidden']);
 await until(async () => (await get('/')).status === 401, 'the new server');
 assert.equal((await get('/api/info', { cookie })).status, 200, 'the device is still signed in');
 assert.equal(startup('com.padcoding.desktop'), '');
