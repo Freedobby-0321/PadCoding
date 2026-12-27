@@ -2,6 +2,11 @@
 chcp 65001 >nul
 title PadCoding Server
 cd /d "%~dp0"
+if exist padcoding-server.exe (
+  padcoding-server.exe %*
+  pause
+  exit /b
+)
 if not exist node_modules (
   echo 처음 실행: 필요한 패키지를 설치합니다...
   call npm ci --omit=dev || goto :err

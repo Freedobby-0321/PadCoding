@@ -1,0 +1,108 @@
+name: Rust server
+
+# Tests the Rust server on Linux (x64, arm64) and Windows, and builds the files people download.
+# On version tags (v1.1.0 …) they are attached to the GitHub Release.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "crates/**"
+      - "desktop/**"
+      - "server/**"
+      - "tests/**"
+      - "Cargo.*"
+      - ".cargo/**"
+      - ".github/workflows/rust.yml"
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl, name: padcoding-server-linux-x64 }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: padcoding-server-linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release -p padcoding-server --target ${{ matrix.target }}
+      # The file that is shipped is the file that is tested.
+      - name: Conformance (Rust)
+        working-directory: tests/conformance
+        run: npm ci && PADCODING_TEST_CMD=../../target/${{ matrix.target }}/release/padcoding-server npm test
+      - name: Conformance (Node, the reference)
+        if: matrix.runner == 'ubuntu-24.04'
+        run: (cd server && npm ci --omit=dev) && cd tests/conformance && npm test
+      - run: mkdir dist && cp target/${{ matrix.target }}/release/padcoding-server dist/${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: dist/*, if-no-files-found: error }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy; rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-windows-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release -p padcoding-server
+        env: { RUSTFLAGS: "-C target-feature=+crt-static" } # no Visual C++ runtime needed on the PC
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Terminal on ConPTY
+        working-directory: tests/conformance
+        env: { TEST_CLAUDE: "1", PADCODING_TEST_CMD: ../../target/release/padcoding-server.exe }
+        run: npm ci; node --test windows.test.mjs
+      - name: Pack
+        shell: bash
+        run: |
+          mkdir -p dist pack
+          cp target/release/padcoding-server.exe server/start-pc.bat server/start-pc-internet.bat server/allow-firewall.bat pack/
+          (cd pack && 7z a ../dist/padcoding-server-windows-x64.zip .)
+      - uses: actions/upload-artifact@v4
+        with: { name: padcoding-server-windows-x64, path: dist/*, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Attach to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes \
+            || gh release upload "$GITHUB_REF_NAME" dist/* --clobber

@@ -3,3 +3,6 @@
 gradlew text eol=lf
 # Windows batch files: always CRLF
 *.bat  text eol=crlf
+crates/padcoding-core/vendor/*.js  -text linguist-vendored
+crates/padcoding-core/vendor/*.css -text linguist-vendored
+*.woff2 binary
