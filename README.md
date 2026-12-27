@@ -90,7 +90,7 @@ Claude Code는 Android용 빌드가 없습니다. 그래서 Termux 안에 Ubuntu
 2. Termux에서 이 저장소를 받아 설치 스크립트를 실행합니다. 10~20분 걸립니다.
    ```sh
    pkg install -y git
-   git clone https://github.com/WindowHyun/PadCoding.git
+   git clone https://github.com/Freedobby-0321/PadCoding.git
    bash PadCoding/server/setup-termux.sh
    ```
 3. 서버를 켭니다. 출력된 토큰을 복사해 두세요. 서버가 도는 동안 Termux는 닫지 말고 홈 버튼으로 나가세요.
